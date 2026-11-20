@@ -1,13 +1,14 @@
 import { pipeline, env } from './transformers.js';
 
 env.backends.onnx.wasm.numThreads = 1;
-// Load ONNX Runtime files from the extension
+// Load ONNX Runtime files from the extension, remote scripts are blocked by CSP
 env.backends.onnx.wasm.wasmPaths = chrome.runtime.getURL('');
 // Prefer the discrete GPU on laptops
 if (env.backends.onnx.webgpu) env.backends.onnx.webgpu.powerPreference = 'high-performance';
 env.allowLocalModels = false;
 
 const SAMPLE_RATE = 16000;
+// Whisper always encodes a 30 s window, so shorter input costs the same
 const WHISPER_WINDOW = SAMPLE_RATE * 30;
 
 const MODEL_IDS = {
@@ -30,12 +31,12 @@ let isTranscribing = false;
 
 // Current settings
 let currentSettings = {
-    modelSize: 'small',
+    modelSize: 'turbo',
     sourceLang: 'et',
     targetLang: 'ru'
 };
 
-// Unload and reload model
+// Unload and reload model (e.g. size changed)
 async function reloadModel() {
     if (isModelLoading) return;
 
@@ -61,13 +62,40 @@ async function isFp16Supported() {
     }
 }
 
+// Overall download progress of the model weights
+function createProgressReporter() {
+    const files = {};
+    let lastPercent = -1;
+
+    return (data) => {
+        // Small config/tokenizer files would make the percent jump around
+        if (data.status !== 'progress' || !data.total || !/\.onnx/.test(data.file)) return;
+        files[data.file] = data;
+
+        let loaded = 0, total = 0;
+        for (const f of Object.values(files)) {
+            loaded += f.loaded;
+            total += f.total;
+        }
+        const percent = Math.floor(loaded / total * 100);
+        if (percent === lastPercent || !targetTabId) return;
+        lastPercent = percent;
+
+        chrome.runtime.sendMessage({
+            action: 'MODEL_LOADING',
+            tabId: targetTabId,
+            progress: { percent, loaded, total }
+        });
+    };
+}
+
 // Load Whisper model on WebGPU
 async function initWhisper() {
     if (transcriber) return transcriber;
     if (isModelLoading) return null;
 
     isModelLoading = true;
-    const modelId = MODEL_IDS[currentSettings.modelSize] || MODEL_IDS.small;
+    const modelId = MODEL_IDS[currentSettings.modelSize] || MODEL_IDS.turbo;
     console.log(`Loading ${modelId} on WebGPU...`);
 
     try {
@@ -77,8 +105,9 @@ async function initWhisper() {
         }
 
         const fp16 = await isFp16Supported();
-        transcriber = await pipeline('automatic-speech-recognition', modelId, {
+        const model = await pipeline('automatic-speech-recognition', modelId, {
             device: 'webgpu',
+            progress_callback: createProgressReporter(),
             dtype: {
                 // Encoder is sensitive to quantization, q4 decoder generates tokens fastest
                 encoder_model: fp16 ? 'fp16' : 'fp32',
@@ -87,11 +116,13 @@ async function initWhisper() {
         });
 
         // Compile GPU shaders now so the first phrase isn't delayed
-        await transcriber(new Float32Array(SAMPLE_RATE), {
+        await model(new Float32Array(SAMPLE_RATE), {
             language: currentSettings.sourceLang,
             task: 'transcribe',
             max_new_tokens: 4
         }).catch(e => console.warn('Warm-up error:', e));
+        // Expose only after warm-up so phrases don't run in parallel with it
+        transcriber = model;
 
         console.log('Whisper model ready');
 
@@ -119,14 +150,14 @@ chrome.runtime.onMessage.addListener((message) => {
         targetTabId = message.tabId;
 
         if (message.settings) {
-            currentSettings.modelSize = message.settings.modelSize || 'small';
+            currentSettings.modelSize = message.settings.modelSize || 'turbo';
             currentSettings.sourceLang = message.settings.sourceLang || 'et';
             currentSettings.targetLang = message.settings.targetLang || 'ru';
         }
 
-        initWhisper().then(() => {
-            startAudioCapture(message.streamId);
-        });
+        // Stream id expires in a few seconds, so capture before the (possibly long) model load
+        startAudioCapture(message.streamId);
+        initWhisper();
     } else if (message.action === 'STOP_CAPTURE') {
         stopAudioCapture();
     } else if (message.action === 'UPDATE_SETTINGS') {
@@ -289,6 +320,8 @@ function combineFloat32Arrays(arrays) {
 }
 
 function enqueueTranscription(audioData) {
+    // Skip speech while the model is still loading
+    if (!transcriber) return;
     transcriptionQueue.push(audioData);
     processQueue();
 }
