@@ -5,14 +5,9 @@
 **Local Whisper Translator** is a Chrome extension that adds live subtitles and translation to any audio playing in a browser tab, whether it's a YouTube video, a stream, a podcast or an online lecture. Speech recognition is done by OpenAI's **Whisper** neural network, which runs **locally on the user's GPU via WebGPU or CPU**. No audio leaves the computer, and there are no API keys, accounts or subscriptions.
 
 <div style="overflow-x: auto; padding: 10px 0;">
-   <img src="images/icon.png" height="200" style="margin-right: 10px;" />
+   <img src="images/TranslateLogo.jpg" height="350" style="margin-right: 10px;" />
+   <img src="images/KEELEKLIKK - Google Chrome.png" height="350" style="margin-right: 10px;" />
 </div>
-<table>
-  <tr>
-     <td><img src="images/Translator2.jpg" width="300"></td>
-     <td><img src="images/Translator3.jpg" width="300"></td>
-  </tr>
-</table>
 
 ## Key Features
 
