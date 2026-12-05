@@ -33,7 +33,7 @@ let isTranscribing = false;
 let currentSettings = {
     modelSize: 'turbo',
     sourceLang: 'et',
-    targetLang: 'ru'
+    targetLang: 'en'
 };
 
 // Unload and reload model (e.g. size changed)
@@ -152,7 +152,7 @@ chrome.runtime.onMessage.addListener((message) => {
         if (message.settings) {
             currentSettings.modelSize = message.settings.modelSize || 'turbo';
             currentSettings.sourceLang = message.settings.sourceLang || 'et';
-            currentSettings.targetLang = message.settings.targetLang || 'ru';
+            currentSettings.targetLang = message.settings.targetLang || 'en';
         }
 
         // Stream id expires in a few seconds, so capture before the (possibly long) model load
