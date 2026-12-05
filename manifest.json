@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Local Whisper Translator",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Automatic subtitles and translation via WebGPU and Whisper",
   "minimum_chrome_version": "116",
   "icons": {
