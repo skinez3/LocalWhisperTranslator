@@ -3,9 +3,11 @@ const stopBtn = document.getElementById('stopBtn');
 const modelSelect = document.getElementById('modelSelect');
 const sourceLangSelect = document.getElementById('sourceLang');
 const targetLangSelect = document.getElementById('targetLang');
+const localTranslateToggle = document.getElementById('localTranslate');
+const note = document.getElementById('note');
 
 // Load saved settings
-chrome.storage.local.get(['modelSize', 'sourceLang', 'targetLang'], (res) => {
+chrome.storage.local.get(['modelSize', 'sourceLang', 'targetLang', 'localTranslate'], (res) => {
     // 'medium' was replaced by turbo
     if (res.modelSize) modelSelect.value = res.modelSize === 'medium' ? 'turbo' : res.modelSize;
     else modelSelect.value = 'turbo'; // Default
@@ -15,6 +17,8 @@ chrome.storage.local.get(['modelSize', 'sourceLang', 'targetLang'], (res) => {
 
     if (res.targetLang) targetLangSelect.value = res.targetLang;
     else targetLangSelect.value = 'en';
+
+    localTranslateToggle.checked = !!res.localTranslate;
 });
 
 // Save settings on change
@@ -22,13 +26,15 @@ function saveSettings() {
     chrome.storage.local.set({
         modelSize: modelSelect.value,
         sourceLang: sourceLangSelect.value,
-        targetLang: targetLangSelect.value
+        targetLang: targetLangSelect.value,
+        localTranslate: localTranslateToggle.checked
     });
 }
 
 modelSelect.addEventListener('change', saveSettings);
 sourceLangSelect.addEventListener('change', saveSettings);
 targetLangSelect.addEventListener('change', saveSettings);
+localTranslateToggle.addEventListener('change', saveSettings);
 
 function updateUI(isTranslating) {
     if (isTranslating) {
@@ -51,22 +57,30 @@ chrome.runtime.sendMessage({ action: 'GET_STATUS' }, (response) => {
         return;
     }
     updateUI(response.isTranslating);
+    // Opening the popup grants access to this tab, so subtitles move here
+    if (response.isTranslating) {
+        chrome.runtime.sendMessage({ action: 'ATTACH' }, (res) => {
+            if (res && !res.ok) note.textContent = res.error;
+        });
+    }
 });
 
 startBtn.addEventListener('click', () => {
     startBtn.disabled = true;
+    note.textContent = '';
     chrome.runtime.sendMessage({ action: 'START' }, (response) => {
-        if (response && response.status === 'STARTED') {
+        if (response && response.ok) {
             updateUI(true);
         } else {
             updateUI(false);
-            if (response && response.error) alert(response.error);
+            if (response && response.error) note.textContent = response.error;
         }
     });
 });
 
 stopBtn.addEventListener('click', () => {
     stopBtn.disabled = true;
+    note.textContent = '';
     chrome.runtime.sendMessage({ action: 'STOP' }, () => {
         updateUI(false);
     });

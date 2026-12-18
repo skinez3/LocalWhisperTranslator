@@ -71,6 +71,64 @@
             #stopBtn:hover {
                 background-color: #e53935;
             }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 2px 0 0 0;
+            cursor: pointer;
+        }
+
+            .toggle-row input {
+                display: none;
+            }
+
+        .toggle {
+            position: relative;
+            flex-shrink: 0;
+            width: 32px;
+            height: 18px;
+            background: #ccc;
+            border-radius: 9px;
+            transition: background 0.2s;
+        }
+
+            .toggle::after {
+                content: '';
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                width: 14px;
+                height: 14px;
+                background: #fff;
+                border-radius: 50%;
+                transition: transform 0.2s;
+            }
+
+        .toggle-row input:checked + .toggle {
+            background: #2196F3;
+        }
+
+            .toggle-row input:checked + .toggle::after {
+                transform: translateX(14px);
+            }
+
+        .toggle-text small {
+            display: block;
+            font-weight: normal;
+            color: #888;
+            font-size: 11px;
+        }
+
+        #note {
+            font-size: 11px;
+            color: #e53935;
+        }
+
+            #note:empty {
+                display: none;
+            }
     </style>
 </head>
 <body>
@@ -290,10 +348,17 @@
             <option value="yi">Yiddish</option>
             <option value="yo">Yoruba</option>
         </select>
+
+        <label class="toggle-row">
+            <input type="checkbox" id="localTranslate">
+            <span class="toggle"></span>
+            <span class="toggle-text">Local translation<small>Offline on your computer, ~0.9 GB download</small></span>
+        </label>
     </div>
 
     <button id="startBtn">Start Translator</button>
     <button id="stopBtn">Stop</button>
+    <div id="note"></div>
     <script src="popup.js"></script>
 </body>
 </html>
